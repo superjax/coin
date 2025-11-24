@@ -2,6 +2,7 @@ package com.example.balancebuddy.services
 
 import com.example.balancebuddy.models.Child
 import com.example.balancebuddy.models.PendingAllowance
+import com.example.balancebuddy.models.UnpaidAllowance
 import java.util.concurrent.TimeUnit
 
 class AllowanceService {
@@ -49,5 +50,42 @@ class AllowanceService {
     fun isPastDue(child: Child): Boolean {
         val nextDate = getNextAllowanceDate(child) ?: return false
         return System.currentTimeMillis() >= nextDate
+    }
+
+    fun calculateUnpaidAllowances(children: List<Child>): List<UnpaidAllowance> {
+        val currentTime = System.currentTimeMillis()
+        val unpaidAllowances = mutableListOf<UnpaidAllowance>()
+
+        for (child in children) {
+            if (child.allowanceAmount <= 0) continue
+
+            val intervalMillis = TimeUnit.DAYS.toMillis(child.allowanceIntervalDays.toLong())
+
+            // Start from either the child's last processed date or their allowance start date
+            val startDate = if (child.lastProcessedDate != null && child.lastProcessedDate > child.allowanceStartDate) {
+                child.lastProcessedDate
+            } else {
+                child.allowanceStartDate
+            }
+
+            // Calculate each individual allowance period that is due
+            var nextDueDate = startDate
+            while (nextDueDate <= currentTime) {
+                nextDueDate += intervalMillis
+
+                if (nextDueDate <= currentTime) {
+                    unpaidAllowances.add(
+                        UnpaidAllowance(
+                            childId = child.id,
+                            childName = child.name,
+                            amount = child.allowanceAmount,
+                            dueDate = nextDueDate
+                        )
+                    )
+                }
+            }
+        }
+
+        return unpaidAllowances.sortedBy { it.dueDate }
     }
 }

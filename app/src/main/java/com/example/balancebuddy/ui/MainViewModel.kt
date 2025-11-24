@@ -17,7 +17,7 @@ class MainViewModel(private val repository: DataRepository) : ViewModel() {
 
     val children: StateFlow<List<Child>> = repository.children
     val transactions: StateFlow<List<Transaction>> = repository.transactions
-    val donationConfig: StateFlow<DonationConfig> = repository.donationConfig
+    val appConfig: StateFlow<AppConfig> = repository.appConfig
     val isLoading: StateFlow<Boolean> = repository.isLoading
 
     private val _childrenWithBalances = MutableStateFlow<List<ChildWithBalance>>(emptyList())
@@ -106,7 +106,18 @@ class MainViewModel(private val repository: DataRepository) : ViewModel() {
 
     fun updateDonationPercentage(percentage: Double) {
         viewModelScope.launch {
-            repository.updateDonationConfig(DonationConfig(percentage))
+            repository.updateAppConfig(appConfig.value.copy(donationPercentage = percentage))
+        }
+    }
+
+    fun getUnpaidAllowances(): List<UnpaidAllowance> {
+        return repository.getUnpaidAllowances()
+    }
+
+    fun processUnpaidAllowances(unpaidAllowances: List<UnpaidAllowance>) {
+        viewModelScope.launch {
+            repository.processUnpaidAllowances(unpaidAllowances)
+            updateDerivedData()
         }
     }
 

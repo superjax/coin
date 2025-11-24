@@ -8,7 +8,8 @@ data class Child(
     val allowanceAmount: Double = 0.0,
     val allowanceIntervalDays: Int = 7, // Default weekly
     val lastAllowanceDate: Long? = null, // Timestamp in millis
-    val allowanceStartDate: Long = System.currentTimeMillis()
+    val allowanceStartDate: Long = System.currentTimeMillis(),
+    val lastProcessedDate: Long? = null // Last date allowances were processed for this child
 ) {
     fun calculateBalance(transactions: List<Transaction>): Double {
         return transactions

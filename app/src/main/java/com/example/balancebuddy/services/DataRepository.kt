@@ -15,8 +15,8 @@ class DataRepository(context: Context) {
     private val _transactions = MutableStateFlow<List<Transaction>>(emptyList())
     val transactions: StateFlow<List<Transaction>> = _transactions
 
-    private val _donationConfig = MutableStateFlow(DonationConfig())
-    val donationConfig: StateFlow<DonationConfig> = _donationConfig
+    private val _appConfig = MutableStateFlow(AppConfig())
+    val appConfig: StateFlow<AppConfig> = _appConfig
 
     private val _isLoading = MutableStateFlow(false)
     val isLoading: StateFlow<Boolean> = _isLoading
@@ -35,7 +35,7 @@ class DataRepository(context: Context) {
         _isLoading.value = true
         _children.value = sheetsService.getChildren()
         _transactions.value = sheetsService.getTransactions()
-        _donationConfig.value = sheetsService.getDonationConfig()
+        _appConfig.value = sheetsService.getAppConfig()
         _isLoading.value = false
     }
 
@@ -79,8 +79,8 @@ class DataRepository(context: Context) {
         refreshData()
     }
 
-    suspend fun updateDonationConfig(config: DonationConfig) {
-        sheetsService.updateDonationConfig(config)
+    suspend fun updateAppConfig(config: AppConfig) {
+        sheetsService.updateAppConfig(config)
         refreshData()
     }
 
@@ -105,6 +105,45 @@ class DataRepository(context: Context) {
 
     fun getSpreadsheetUrl(): String? {
         return sheetsService.getSpreadsheetUrl()
+    }
+
+    fun getUnpaidAllowances(): List<UnpaidAllowance> {
+        return allowanceService.calculateUnpaidAllowances(_children.value)
+    }
+
+    suspend fun processUnpaidAllowances(unpaidAllowances: List<UnpaidAllowance>) {
+        // Create transactions for each checked allowance
+        val checkedAllowances = unpaidAllowances.filter { it.isChecked }
+
+        // Group by childId to update each child's lastProcessedDate
+        val childrenToUpdate = mutableSetOf<String>()
+
+        for (allowance in checkedAllowances) {
+            val transaction = Transaction(
+                id = java.util.UUID.randomUUID().toString(),
+                childId = allowance.childId,
+                type = TransactionType.INCOME,
+                amount = allowance.amount,
+                description = "Allowance",
+                date = allowance.dueDate,
+                category = "Allowance"
+            )
+            sheetsService.addTransaction(transaction)
+            childrenToUpdate.add(allowance.childId)
+        }
+
+        // Update lastProcessedDate for each affected child
+        val currentTime = System.currentTimeMillis()
+        for (childId in childrenToUpdate) {
+            val child = _children.value.find { it.id == childId }
+            if (child != null) {
+                val updatedChild = child.copy(lastProcessedDate = currentTime)
+                sheetsService.updateChild(updatedChild)
+            }
+        }
+
+        // Refresh data
+        refreshData()
     }
 }
 

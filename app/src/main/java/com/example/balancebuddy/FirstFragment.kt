@@ -5,13 +5,16 @@ import androidx.fragment.app.Fragment
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.fragment.findNavController
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.balancebuddy.databinding.DialogUnpaidAllowancesBinding
 import com.example.balancebuddy.databinding.FragmentFirstBinding
 import com.example.balancebuddy.ui.ChildrenAdapter
 import com.example.balancebuddy.ui.MainViewModel
+import com.example.balancebuddy.ui.UnpaidAllowancesAdapter
 import com.example.balancebuddy.services.DataRepository
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
@@ -41,7 +44,7 @@ class FirstFragment : Fragment() {
         observeData()
 
         binding.reviewButton.setOnClickListener {
-            findNavController().navigate(R.id.action_FirstFragment_to_SecondFragment)
+            showUnpaidAllowancesDialog()
         }
 
         setupFab()
@@ -85,21 +88,17 @@ class FirstFragment : Fragment() {
                     binding.emptyView.visibility = View.GONE
                     binding.childrenRecyclerView.visibility = View.VISIBLE
                 }
-                // Update adapter whenever children change
-                adapter.updateData(children, viewModel.pendingAllowances.value)
-            }
-        }
+                // Update adapter with unpaid allowances
+                val unpaidAllowances = viewModel.getUnpaidAllowances()
+                adapter.updateData(children, unpaidAllowances)
 
-        viewLifecycleOwner.lifecycleScope.launch {
-            viewModel.pendingAllowances.collect { pending ->
-                if (pending.isNotEmpty()) {
+                // Update banner
+                if (unpaidAllowances.isNotEmpty()) {
                     binding.pendingAllowancesBanner.visibility = View.VISIBLE
-                    binding.pendingAllowancesText.text = "${pending.size} pending allowance${if (pending.size > 1) "s" else ""}"
+                    binding.pendingAllowancesText.text = "${unpaidAllowances.size} pending allowance${if (unpaidAllowances.size > 1) "s" else ""}"
                 } else {
                     binding.pendingAllowancesBanner.visibility = View.GONE
                 }
-                // Update adapter whenever pending allowances change
-                adapter.updateData(viewModel.childrenWithBalances.value, pending)
             }
         }
 
@@ -108,6 +107,28 @@ class FirstFragment : Fragment() {
                 binding.progressBar.visibility = if (isLoading) View.VISIBLE else View.GONE
             }
         }
+    }
+
+    private fun showUnpaidAllowancesDialog() {
+        val unpaidAllowances = viewModel.getUnpaidAllowances()
+        if (unpaidAllowances.isEmpty()) {
+            return
+        }
+
+        val dialogBinding = DialogUnpaidAllowancesBinding.inflate(layoutInflater)
+
+        val adapter = UnpaidAllowancesAdapter(unpaidAllowances)
+        dialogBinding.unpaidAllowancesRecyclerView.layoutManager = LinearLayoutManager(requireContext())
+        dialogBinding.unpaidAllowancesRecyclerView.adapter = adapter
+
+        AlertDialog.Builder(requireContext())
+            .setView(dialogBinding.root)
+            .setPositiveButton("Apply") { _, _ ->
+                viewModel.processUnpaidAllowances(unpaidAllowances)
+                viewModel.refreshData()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     private fun showAddChildDialog() {

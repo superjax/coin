@@ -6,15 +6,18 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
+import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.balancebuddy.databinding.DialogUnpaidAllowancesBinding
 import com.example.balancebuddy.databinding.FragmentChildDetailBinding
 import com.example.balancebuddy.models.Transaction
 import com.example.balancebuddy.models.TransactionType
 import com.example.balancebuddy.ui.MainViewModel
 import com.example.balancebuddy.ui.TransactionsAdapter
+import com.example.balancebuddy.ui.UnpaidAllowancesAdapter
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.textfield.TextInputEditText
 import kotlinx.coroutines.launch
@@ -49,6 +52,7 @@ class ChildDetailFragment : Fragment() {
 
         setupRecyclerView()
         observeData()
+        checkForUnpaidAllowances()
 
         binding.addTransactionFab.setOnClickListener {
             showAddTransactionDialog()
@@ -280,6 +284,35 @@ class ChildDetailFragment : Fragment() {
             .setMessage("Are you sure you want to delete this transaction?\n\n${transaction.description}\n${currencyFormat.format(transaction.amount)}")
             .setPositiveButton("Delete") { _, _ ->
                 viewModel.deleteTransaction(transaction.id)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun checkForUnpaidAllowances() {
+        val currentChildId = childId ?: return
+        val allUnpaidAllowances = viewModel.getUnpaidAllowances()
+
+        // Filter to only this child's unpaid allowances
+        val childUnpaidAllowances = allUnpaidAllowances.filter { it.childId == currentChildId }
+
+        if (childUnpaidAllowances.isNotEmpty()) {
+            showUnpaidAllowancesDialog(childUnpaidAllowances)
+        }
+    }
+
+    private fun showUnpaidAllowancesDialog(unpaidAllowances: List<com.example.balancebuddy.models.UnpaidAllowance>) {
+        val dialogBinding = DialogUnpaidAllowancesBinding.inflate(layoutInflater)
+
+        val adapter = UnpaidAllowancesAdapter(unpaidAllowances)
+        dialogBinding.unpaidAllowancesRecyclerView.layoutManager = LinearLayoutManager(requireContext())
+        dialogBinding.unpaidAllowancesRecyclerView.adapter = adapter
+
+        AlertDialog.Builder(requireContext())
+            .setView(dialogBinding.root)
+            .setPositiveButton("Apply") { _, _ ->
+                viewModel.processUnpaidAllowances(unpaidAllowances)
+                viewModel.refreshData()
             }
             .setNegativeButton("Cancel", null)
             .show()

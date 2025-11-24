@@ -36,7 +36,7 @@
                 android:layout_marginTop="8dp"
                 android:textSize="32sp"
                 android:textStyle="bold"
-                android:textColor="@color/design_default_color_primary"
+                android:textColor="@color/teal"
                 tools:text="$25.00" />
 
             <TextView
@@ -106,6 +106,8 @@
         android:layout_height="wrap_content"
         android:layout_margin="16dp"
         android:contentDescription="Add transaction"
+        app:backgroundTint="@color/teal"
+        app:tint="@color/white"
         app:srcCompat="@android:drawable/ic_input_add"
         app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent" />

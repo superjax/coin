@@ -8,7 +8,8 @@
       "Bash(/Users/jjackson/Library/Android/sdk/platform-tools/adb devices)",
       "Bash(JAVA_HOME=\"/Applications/Android Studio.app/Contents/jbr/Contents/Home\" ./gradlew installDebug:*)",
       "Bash(keytool:*)",
-      "Bash(JAVA_HOME=\"/Applications/Android Studio.app/Contents/jbr/Contents/Home\" ./gradlew signingReport:*)"
+      "Bash(JAVA_HOME=\"/Applications/Android Studio.app/Contents/jbr/Contents/Home\" ./gradlew signingReport:*)",
+      "Bash(JAVA_HOME=\"/Applications/Android Studio.app/Contents/jbr/Contents/Home\" ./gradlew build:*)"
     ],
     "deny": [],
     "ask": []

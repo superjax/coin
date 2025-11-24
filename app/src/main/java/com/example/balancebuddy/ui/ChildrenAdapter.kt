@@ -6,14 +6,14 @@ import android.view.ViewGroup
 import android.widget.TextView
 import androidx.recyclerview.widget.RecyclerView
 import com.example.balancebuddy.R
-import com.example.balancebuddy.models.PendingAllowance
+import com.example.balancebuddy.models.UnpaidAllowance
 import com.example.balancebuddy.services.ChildWithBalance
 import java.text.NumberFormat
 import java.util.*
 
 class ChildrenAdapter(
     private var children: List<ChildWithBalance> = emptyList(),
-    private var pendingAllowances: Map<String, PendingAllowance> = emptyMap(),
+    private var unpaidAllowanceCounts: Map<String, Int> = emptyMap(),
     private val onChildClick: (ChildWithBalance) -> Unit
 ) : RecyclerView.Adapter<ChildrenAdapter.ChildViewHolder>() {
 
@@ -50,10 +50,10 @@ class ChildrenAdapter(
 
         holder.donationInfo.text = "Income since last donation: ${currencyFormat.format(item.incomeSinceLastDonation)}"
 
-        val pending = pendingAllowances[child.id]
-        if (pending != null) {
+        val count = unpaidAllowanceCounts[child.id] ?: 0
+        if (count > 0) {
             holder.pendingBadge.visibility = View.VISIBLE
-            holder.pendingBadge.text = "${pending.numberOfPeriods} pending allowance${if (pending.numberOfPeriods > 1) "s" else ""}"
+            holder.pendingBadge.text = "$count pending allowance${if (count > 1) "s" else ""}"
         } else {
             holder.pendingBadge.visibility = View.GONE
         }
@@ -65,9 +65,9 @@ class ChildrenAdapter(
 
     override fun getItemCount() = children.size
 
-    fun updateData(newChildren: List<ChildWithBalance>, newPendingAllowances: List<PendingAllowance>) {
+    fun updateData(newChildren: List<ChildWithBalance>, unpaidAllowances: List<UnpaidAllowance>) {
         children = newChildren
-        pendingAllowances = newPendingAllowances.associateBy { it.childId }
+        unpaidAllowanceCounts = unpaidAllowances.groupBy { it.childId }.mapValues { it.value.size }
         notifyDataSetChanged()
     }
 }

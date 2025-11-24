@@ -85,11 +85,11 @@ class GoogleSheetsService(private val context: Context) {
         // Children headers
         updates.add(
             ValueRange()
-                .setRange("$SHEET_CHILDREN!A1:F1")
+                .setRange("$SHEET_CHILDREN!A1:G1")
                 .setValues(
                     listOf(
                         listOf("ID", "Name", "AllowanceAmount", "AllowanceIntervalDays",
-                               "LastAllowanceDate", "AllowanceStartDate")
+                               "LastAllowanceDate", "AllowanceStartDate", "LastProcessedDateMillis")
                     )
                 )
         )
@@ -136,7 +136,7 @@ class GoogleSheetsService(private val context: Context) {
 
     suspend fun getChildren(): List<Child> = withContext(Dispatchers.IO) {
         try {
-            val range = "$SHEET_CHILDREN!A2:F"
+            val range = "$SHEET_CHILDREN!A2:G"
             val response = sheetsService?.spreadsheets()?.values()?.get(spreadsheetId, range)?.execute()
             val values = response?.getValues() ?: return@withContext emptyList()
 
@@ -149,7 +149,8 @@ class GoogleSheetsService(private val context: Context) {
                         allowanceIntervalDays = row.getOrNull(3)?.toString()?.toIntOrNull() ?: 7,
                         lastAllowanceDate = row.getOrNull(4)?.toString()?.toLongOrNull(),
                         allowanceStartDate = row.getOrNull(5)?.toString()?.toLongOrNull()
-                            ?: System.currentTimeMillis()
+                            ?: System.currentTimeMillis(),
+                        lastProcessedDate = row.getOrNull(6)?.toString()?.toLongOrNull()
                     )
                 } catch (e: Exception) {
                     null
@@ -170,14 +171,15 @@ class GoogleSheetsService(private val context: Context) {
                     child.allowanceAmount,
                     child.allowanceIntervalDays,
                     child.lastAllowanceDate ?: "",
-                    child.allowanceStartDate
+                    child.allowanceStartDate,
+                    child.lastProcessedDate ?: ""
                 )
             )
 
             val body = ValueRange().setValues(values)
             sheetsService?.spreadsheets()?.values()?.append(
                 spreadsheetId,
-                "$SHEET_CHILDREN!A:F",
+                "$SHEET_CHILDREN!A:G",
                 body
             )
                 ?.setValueInputOption("RAW")
@@ -194,7 +196,7 @@ class GoogleSheetsService(private val context: Context) {
             if (index == -1) return@withContext
 
             val rowNumber = index + 2 // +2 because of header and 0-indexing
-            val range = "$SHEET_CHILDREN!A$rowNumber:F$rowNumber"
+            val range = "$SHEET_CHILDREN!A$rowNumber:G$rowNumber"
 
             val values = listOf(
                 listOf(
@@ -203,7 +205,8 @@ class GoogleSheetsService(private val context: Context) {
                     child.allowanceAmount,
                     child.allowanceIntervalDays,
                     child.lastAllowanceDate ?: "",
-                    child.allowanceStartDate
+                    child.allowanceStartDate,
+                    child.lastProcessedDate ?: ""
                 )
             )
 
@@ -344,24 +347,25 @@ class GoogleSheetsService(private val context: Context) {
         }
     }
 
-    suspend fun getDonationConfig(): DonationConfig = withContext(Dispatchers.IO) {
+    suspend fun getAppConfig(): AppConfig = withContext(Dispatchers.IO) {
         try {
             val range = "$SHEET_CONFIG!A2:B2"
             val response = sheetsService?.spreadsheets()?.values()?.get(spreadsheetId, range)?.execute()
-            val values = response?.getValues() ?: return@withContext DonationConfig()
+            val values = response?.getValues() ?: return@withContext AppConfig()
 
-            val percentage = values.firstOrNull()?.getOrNull(1)?.toString()?.toDoubleOrNull() ?: 10.0
-            DonationConfig(percentage)
+            val donationPercentage = values.getOrNull(0)?.getOrNull(1)?.toString()?.toDoubleOrNull() ?: 10.0
+
+            AppConfig(donationPercentage)
         } catch (e: Exception) {
             e.printStackTrace()
-            DonationConfig()
+            AppConfig()
         }
     }
 
-    suspend fun updateDonationConfig(config: DonationConfig) = withContext(Dispatchers.IO) {
+    suspend fun updateAppConfig(config: AppConfig) = withContext(Dispatchers.IO) {
         try {
             val range = "$SHEET_CONFIG!A2:B2"
-            val values = listOf(listOf("DonationPercentage", config.percentage))
+            val values = listOf(listOf("DonationPercentage", config.donationPercentage))
             val body = ValueRange().setValues(values)
 
             sheetsService?.spreadsheets()?.values()?.update(
