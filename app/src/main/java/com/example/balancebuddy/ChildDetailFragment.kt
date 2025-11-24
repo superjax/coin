@@ -1,0 +1,304 @@
+package com.example.balancebuddy
+
+import android.os.Bundle
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ArrayAdapter
+import android.widget.AutoCompleteTextView
+import androidx.fragment.app.Fragment
+import androidx.fragment.app.activityViewModels
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.example.balancebuddy.databinding.FragmentChildDetailBinding
+import com.example.balancebuddy.models.Transaction
+import com.example.balancebuddy.models.TransactionType
+import com.example.balancebuddy.ui.MainViewModel
+import com.example.balancebuddy.ui.TransactionsAdapter
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.textfield.TextInputEditText
+import kotlinx.coroutines.launch
+import java.text.NumberFormat
+import java.util.*
+
+class ChildDetailFragment : Fragment() {
+
+    private var _binding: FragmentChildDetailBinding? = null
+    private val binding get() = _binding!!
+    private val viewModel: MainViewModel by activityViewModels()
+    private lateinit var adapter: TransactionsAdapter
+    private val currencyFormat = NumberFormat.getCurrencyInstance(Locale.US)
+
+    private var childId: String? = null
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        childId = arguments?.getString("childId")
+    }
+
+    override fun onCreateView(
+        inflater: LayoutInflater, container: ViewGroup?,
+        savedInstanceState: Bundle?
+    ): View {
+        _binding = FragmentChildDetailBinding.inflate(inflater, container, false)
+        return binding.root
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+
+        setupRecyclerView()
+        observeData()
+
+        binding.addTransactionFab.setOnClickListener {
+            showAddTransactionDialog()
+        }
+
+        // Hide the main activity FAB
+        (requireActivity() as? MainActivity)?.findViewById<View>(R.id.fab)?.visibility = View.GONE
+    }
+
+    private fun setupRecyclerView() {
+        adapter = TransactionsAdapter(onTransactionClick = { transaction ->
+            showTransactionOptionsDialog(transaction)
+        })
+        binding.transactionsRecyclerView.layoutManager = LinearLayoutManager(context)
+        binding.transactionsRecyclerView.adapter = adapter
+    }
+
+    private fun observeData() {
+        val currentChildId = childId ?: return
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.childrenWithBalances.collect { children ->
+                val childWithBalance = children.find { it.child.id == currentChildId }
+                childWithBalance?.let { cwb ->
+                    binding.childNameText.text = cwb.child.name
+                    binding.balanceText.text = currencyFormat.format(cwb.balance)
+                    binding.incomeSinceDonationText.text =
+                        "Income since last donation: ${currencyFormat.format(cwb.incomeSinceLastDonation)}"
+
+                    val intervalText = when (cwb.child.allowanceIntervalDays) {
+                        7 -> "weekly"
+                        14 -> "bi-weekly"
+                        30 -> "monthly"
+                        else -> "every ${cwb.child.allowanceIntervalDays} days"
+                    }
+                    binding.allowanceInfoText.text =
+                        "Allowance: ${currencyFormat.format(cwb.child.allowanceAmount)} $intervalText"
+                }
+            }
+        }
+
+        viewLifecycleOwner.lifecycleScope.launch {
+            viewModel.transactions.collect { allTransactions ->
+                val childTransactions = allTransactions.filter { it.childId == currentChildId }
+                if (childTransactions.isEmpty()) {
+                    binding.emptyView.visibility = View.VISIBLE
+                    binding.transactionsRecyclerView.visibility = View.GONE
+                } else {
+                    binding.emptyView.visibility = View.GONE
+                    binding.transactionsRecyclerView.visibility = View.VISIBLE
+                    adapter.updateData(childTransactions)
+                }
+            }
+        }
+    }
+
+    private fun showAddTransactionDialog() {
+        val currentChildId = childId ?: return
+        val dialogView = layoutInflater.inflate(R.layout.dialog_add_transaction, null)
+
+        val typeInput = dialogView.findViewById<AutoCompleteTextView>(R.id.transactionTypeInput)
+        val amountInput = dialogView.findViewById<TextInputEditText>(R.id.transactionAmountInput)
+        val descriptionInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDescriptionInput)
+        val categoryInput = dialogView.findViewById<TextInputEditText>(R.id.transactionCategoryInput)
+        val dateInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDateInput)
+
+        // Setup dropdown for transaction type
+        val types = arrayOf("Income", "Expense", "Donation")
+        val typeAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, types)
+        typeInput.setAdapter(typeAdapter)
+        typeInput.setText("Income", false)
+
+        // Set child name in label
+        val childName = viewModel.childrenWithBalances.value.find { it.child.id == currentChildId }?.child?.name
+        dialogView.findViewById<android.widget.TextView>(R.id.childNameLabel)?.text =
+            "Transaction for: $childName"
+
+        // Setup date picker
+        val calendar = Calendar.getInstance()
+        var selectedDateMillis = calendar.timeInMillis
+        val dateFormat = java.text.SimpleDateFormat("MMM dd, yyyy", Locale.US)
+        dateInput.setText(dateFormat.format(Date(selectedDateMillis)))
+
+        dateInput.setOnClickListener {
+            val datePicker = android.app.DatePickerDialog(
+                requireContext(),
+                { _, year, month, dayOfMonth ->
+                    calendar.set(year, month, dayOfMonth)
+                    selectedDateMillis = calendar.timeInMillis
+                    dateInput.setText(dateFormat.format(Date(selectedDateMillis)))
+                },
+                calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH)
+            )
+            datePicker.show()
+        }
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Add Transaction")
+            .setView(dialogView)
+            .setPositiveButton("Add") { _, _ ->
+                val typeText = typeInput.text.toString()
+                val type = when (typeText) {
+                    "Income" -> TransactionType.INCOME
+                    "Expense" -> TransactionType.EXPENSE
+                    "Donation" -> TransactionType.DONATION
+                    else -> TransactionType.INCOME
+                }
+
+                val amount = amountInput.text.toString().toDoubleOrNull() ?: 0.0
+                val description = descriptionInput.text.toString()
+                val category = categoryInput.text.toString()
+
+                if (amount > 0 && description.isNotBlank()) {
+                    viewModel.addTransaction(
+                        childId = currentChildId,
+                        type = type,
+                        amount = amount,
+                        description = description,
+                        category = category.ifBlank { typeText },
+                        date = selectedDateMillis
+                    )
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showTransactionOptionsDialog(transaction: Transaction) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Transaction Options")
+            .setItems(arrayOf("Edit", "Delete")) { _, which ->
+                when (which) {
+                    0 -> showEditTransactionDialog(transaction)
+                    1 -> showDeleteConfirmationDialog(transaction)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showEditTransactionDialog(transaction: Transaction) {
+        val dialogView = layoutInflater.inflate(R.layout.dialog_add_transaction, null)
+
+        val typeInput = dialogView.findViewById<AutoCompleteTextView>(R.id.transactionTypeInput)
+        val amountInput = dialogView.findViewById<TextInputEditText>(R.id.transactionAmountInput)
+        val descriptionInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDescriptionInput)
+        val categoryInput = dialogView.findViewById<TextInputEditText>(R.id.transactionCategoryInput)
+        val dateInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDateInput)
+
+        // Setup dropdown for transaction type
+        val types = arrayOf("Income", "Expense", "Donation")
+        val typeAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, types)
+        typeInput.setAdapter(typeAdapter)
+
+        // Pre-fill with existing transaction data
+        val typeText = when (transaction.type) {
+            TransactionType.INCOME -> "Income"
+            TransactionType.EXPENSE -> "Expense"
+            TransactionType.DONATION -> "Donation"
+        }
+        typeInput.setText(typeText, false)
+        amountInput.setText(transaction.amount.toString())
+        descriptionInput.setText(transaction.description)
+        categoryInput.setText(transaction.category)
+
+        // Set child name in label
+        val childName = viewModel.childrenWithBalances.value.find { it.child.id == transaction.childId }?.child?.name
+        dialogView.findViewById<android.widget.TextView>(R.id.childNameLabel)?.text =
+            "Edit Transaction for: $childName"
+
+        // Setup date picker
+        val calendar = Calendar.getInstance()
+        calendar.timeInMillis = transaction.date
+        var selectedDateMillis = transaction.date
+        val dateFormat = java.text.SimpleDateFormat("MMM dd, yyyy", Locale.US)
+        dateInput.setText(dateFormat.format(Date(selectedDateMillis)))
+
+        dateInput.setOnClickListener {
+            val datePicker = android.app.DatePickerDialog(
+                requireContext(),
+                { _, year, month, dayOfMonth ->
+                    calendar.set(year, month, dayOfMonth)
+                    selectedDateMillis = calendar.timeInMillis
+                    dateInput.setText(dateFormat.format(Date(selectedDateMillis)))
+                },
+                calendar.get(Calendar.YEAR),
+                calendar.get(Calendar.MONTH),
+                calendar.get(Calendar.DAY_OF_MONTH)
+            )
+            datePicker.show()
+        }
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Edit Transaction")
+            .setView(dialogView)
+            .setPositiveButton("Save") { _, _ ->
+                val newTypeText = typeInput.text.toString()
+                val newType = when (newTypeText) {
+                    "Income" -> TransactionType.INCOME
+                    "Expense" -> TransactionType.EXPENSE
+                    "Donation" -> TransactionType.DONATION
+                    else -> TransactionType.INCOME
+                }
+
+                val newAmount = amountInput.text.toString().toDoubleOrNull() ?: 0.0
+                val newDescription = descriptionInput.text.toString()
+                val newCategory = categoryInput.text.toString()
+
+                if (newAmount > 0 && newDescription.isNotBlank()) {
+                    val updatedTransaction = transaction.copy(
+                        type = newType,
+                        amount = newAmount,
+                        description = newDescription,
+                        category = newCategory.ifBlank { newTypeText },
+                        date = selectedDateMillis
+                    )
+                    viewModel.updateTransaction(updatedTransaction)
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showDeleteConfirmationDialog(transaction: Transaction) {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Delete Transaction")
+            .setMessage("Are you sure you want to delete this transaction?\n\n${transaction.description}\n${currencyFormat.format(transaction.amount)}")
+            .setPositiveButton("Delete") { _, _ ->
+                viewModel.deleteTransaction(transaction.id)
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    override fun onDestroyView() {
+        super.onDestroyView()
+        // Show the main activity FAB again when leaving
+        (requireActivity() as? MainActivity)?.findViewById<View>(R.id.fab)?.visibility = View.VISIBLE
+        _binding = null
+    }
+
+    companion object {
+        fun newInstance(childId: String): ChildDetailFragment {
+            val fragment = ChildDetailFragment()
+            val args = Bundle()
+            args.putString("childId", childId)
+            fragment.arguments = args
+            return fragment
+        }
+    }
+}
