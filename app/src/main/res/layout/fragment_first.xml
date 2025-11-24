@@ -12,7 +12,6 @@
         android:layout_height="wrap_content"
         android:layout_margin="8dp"
         android:visibility="gone"
-        app:cardBackgroundColor="@color/teal_primary"
         app:cardElevation="4dp"
         app:layout_constraintTop_toTopOf="parent"
         tools:visibility="visible">
