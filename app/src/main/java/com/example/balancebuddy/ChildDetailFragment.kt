@@ -151,10 +151,23 @@ class ChildDetailFragment : Fragment() {
             datePicker.show()
         }
 
-        MaterialAlertDialogBuilder(requireContext())
+        val amountLayout = amountInput.parent.parent as com.google.android.material.textfield.TextInputLayout
+        val descriptionLayout = descriptionInput.parent.parent as com.google.android.material.textfield.TextInputLayout
+
+        val dialog = MaterialAlertDialogBuilder(requireContext())
             .setTitle("Add Transaction")
             .setView(dialogView)
-            .setPositiveButton("Add") { _, _ ->
+            .setPositiveButton("Add", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+
+        dialog.setOnShowListener {
+            val addButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            addButton.setOnClickListener {
+                // Clear previous errors
+                amountLayout.error = null
+                descriptionLayout.error = null
+
                 val typeText = typeInput.text.toString()
                 val type = when (typeText) {
                     "Income" -> TransactionType.INCOME
@@ -163,23 +176,43 @@ class ChildDetailFragment : Fragment() {
                     else -> TransactionType.INCOME
                 }
 
-                val amount = amountInput.text.toString().toDoubleOrNull() ?: 0.0
-                val description = descriptionInput.text.toString()
+                val amountText = amountInput.text.toString().trim()
+                val description = descriptionInput.text.toString().trim()
                 val category = categoryInput.text.toString()
 
-                if (amount > 0 && description.isNotBlank()) {
+                var hasError = false
+
+                // Validate amount
+                val amount = amountText.toDoubleOrNull()
+                if (amountText.isBlank()) {
+                    amountLayout.error = "Amount is required"
+                    hasError = true
+                } else if (amount == null || amount <= 0) {
+                    amountLayout.error = "Please enter a valid amount greater than 0"
+                    hasError = true
+                }
+
+                // Validate description
+                if (description.isBlank()) {
+                    descriptionLayout.error = "Description is required"
+                    hasError = true
+                }
+
+                if (!hasError) {
                     viewModel.addTransaction(
                         childId = currentChildId,
                         type = type,
-                        amount = amount,
+                        amount = amount ?: 0.0,
                         description = description,
                         category = category.ifBlank { typeText },
                         date = selectedDateMillis
                     )
+                    dialog.dismiss()
                 }
             }
-            .setNegativeButton("Cancel", null)
-            .show()
+        }
+
+        dialog.show()
     }
 
     private fun showTransactionOptionsDialog(transaction: Transaction) {

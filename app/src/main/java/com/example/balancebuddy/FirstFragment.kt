@@ -137,21 +137,65 @@ class FirstFragment : Fragment() {
             val nameInput = dialogView.findViewById<TextInputEditText>(R.id.childNameInput)
             val allowanceInput = dialogView.findViewById<TextInputEditText>(R.id.allowanceInput)
             val intervalInput = dialogView.findViewById<TextInputEditText>(R.id.intervalInput)
+            val nameLayout = nameInput.parent.parent as com.google.android.material.textfield.TextInputLayout
+            val allowanceLayout = allowanceInput.parent.parent as com.google.android.material.textfield.TextInputLayout
+            val intervalLayout = intervalInput.parent.parent as com.google.android.material.textfield.TextInputLayout
 
-            MaterialAlertDialogBuilder(requireContext())
+            val dialog = MaterialAlertDialogBuilder(requireContext())
                 .setTitle("Add Child")
                 .setView(dialogView)
-                .setPositiveButton("Add") { _, _ ->
-                    val name = nameInput.text.toString()
-                    val allowance = allowanceInput.text.toString().toDoubleOrNull() ?: 0.0
-                    val interval = intervalInput.text.toString().toIntOrNull() ?: 7
+                .setPositiveButton("Add", null)
+                .setNegativeButton("Cancel", null)
+                .create()
 
-                    if (name.isNotBlank()) {
-                        viewModel.addChild(name, allowance, interval)
+            dialog.setOnShowListener {
+                val addButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+                addButton.setOnClickListener {
+                    // Clear previous errors
+                    nameLayout.error = null
+                    allowanceLayout.error = null
+                    intervalLayout.error = null
+
+                    val name = nameInput.text.toString().trim()
+                    val allowanceText = allowanceInput.text.toString().trim()
+                    val intervalText = intervalInput.text.toString().trim()
+
+                    var hasError = false
+
+                    // Validate name
+                    if (name.isBlank()) {
+                        nameLayout.error = "Name is required"
+                        hasError = true
+                    }
+
+                    // Validate allowance
+                    val allowance = allowanceText.toDoubleOrNull()
+                    if (allowanceText.isBlank()) {
+                        allowanceLayout.error = "Allowance amount is required"
+                        hasError = true
+                    } else if (allowance == null || allowance < 0) {
+                        allowanceLayout.error = "Please enter a valid amount"
+                        hasError = true
+                    }
+
+                    // Validate interval
+                    val interval = intervalText.toIntOrNull()
+                    if (intervalText.isBlank()) {
+                        intervalLayout.error = "Interval is required"
+                        hasError = true
+                    } else if (interval == null || interval <= 0) {
+                        intervalLayout.error = "Please enter a valid number of days"
+                        hasError = true
+                    }
+
+                    if (!hasError) {
+                        viewModel.addChild(name, allowance ?: 0.0, interval ?: 7)
+                        dialog.dismiss()
                     }
                 }
-                .setNegativeButton("Cancel", null)
-                .show()
+            }
+
+            dialog.show()
         } catch (e: Exception) {
             com.google.android.material.snackbar.Snackbar.make(
                 binding.root,

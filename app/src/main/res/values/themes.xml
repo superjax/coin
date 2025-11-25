@@ -2,7 +2,33 @@
     <!-- Base application theme. -->
     <style name="Base.Theme.BalanceBuddy" parent="Theme.Material3.DayNight.NoActionBar">
         <!-- Customize your light theme here. -->
-        <!-- <item name="colorPrimary">@color/my_light_primary</item> -->
+        <item name="colorPrimary">@color/teal</item>
+        <item name="colorOnPrimary">@color/white</item>
+
+        <!-- Override card style to use Outlined cards which don't apply tonal coloring -->
+        <item name="materialCardViewStyle">@style/Widget.App.CardView</item>
+
+        <!-- Override dialog style -->
+        <item name="materialAlertDialogTheme">@style/ThemeOverlay.App.MaterialAlertDialog</item>
+    </style>
+
+    <!-- Custom card style using Outlined parent but with elevation and no stroke -->
+    <style name="Widget.App.CardView" parent="Widget.Material3.CardView.Outlined">
+        <item name="strokeWidth">0dp</item>
+        <item name="cardElevation">2dp</item>
+        <item name="cardBackgroundColor">@color/white</item>
+    </style>
+
+    <!-- Dialog theme override -->
+    <style name="ThemeOverlay.App.MaterialAlertDialog" parent="ThemeOverlay.Material3.MaterialAlertDialog">
+        <item name="android:background">@color/white</item>
+        <item name="backgroundTint">@android:color/transparent</item>
+        <item name="colorSurface">@color/white</item>
+        <item name="colorSurfaceVariant">@color/white</item>
+        <item name="colorOnSurface">@color/black</item>
+        <item name="colorSurfaceContainer">@color/white</item>
+        <item name="colorSurfaceContainerHigh">@color/white</item>
+        <item name="colorSurfaceContainerHighest">@color/white</item>
     </style>
 
     <style name="Theme.BalanceBuddy" parent="Base.Theme.BalanceBuddy" />
