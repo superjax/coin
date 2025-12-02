@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Balance Buddy</string>
+    <string name="app_name">Coin</string>
     <string name="action_settings">Settings</string>
     <!-- Strings used for fragments for navigation -->
     <string name="first_fragment_label">Balances</string>

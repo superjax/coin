@@ -65,7 +65,7 @@ class MainActivity : AppCompatActivity() {
             } catch (e: ApiException) {
                 Snackbar.make(
                     binding.root,
-                    "Sign in failed: ${e.message}",
+                    "Sign in failed: ${e.message}.  Call James to add yourself to the list.",
                     Snackbar.LENGTH_LONG
                 ).show()
             }
@@ -92,10 +92,6 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
-            R.id.action_settings -> {
-                // Navigate to settings
-                true
-            }
             R.id.action_view_spreadsheet -> {
                 viewModel.openSpreadsheet(this)
                 true

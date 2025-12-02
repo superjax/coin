@@ -13,6 +13,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import com.example.balancebuddy.databinding.DialogUnpaidAllowancesBinding
 import com.example.balancebuddy.databinding.FragmentChildDetailBinding
+import com.example.balancebuddy.models.Child
 import com.example.balancebuddy.models.Transaction
 import com.example.balancebuddy.models.TransactionType
 import com.example.balancebuddy.ui.MainViewModel
@@ -56,6 +57,10 @@ class ChildDetailFragment : Fragment() {
 
         binding.addTransactionFab.setOnClickListener {
             showAddTransactionDialog()
+        }
+
+        binding.menuButton.setOnClickListener {
+            showChildOptionsMenu()
         }
 
         // Hide the main activity FAB
@@ -116,7 +121,6 @@ class ChildDetailFragment : Fragment() {
         val typeInput = dialogView.findViewById<AutoCompleteTextView>(R.id.transactionTypeInput)
         val amountInput = dialogView.findViewById<TextInputEditText>(R.id.transactionAmountInput)
         val descriptionInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDescriptionInput)
-        val categoryInput = dialogView.findViewById<TextInputEditText>(R.id.transactionCategoryInput)
         val dateInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDateInput)
 
         // Setup dropdown for transaction type
@@ -178,7 +182,6 @@ class ChildDetailFragment : Fragment() {
 
                 val amountText = amountInput.text.toString().trim()
                 val description = descriptionInput.text.toString().trim()
-                val category = categoryInput.text.toString()
 
                 var hasError = false
 
@@ -204,7 +207,7 @@ class ChildDetailFragment : Fragment() {
                         type = type,
                         amount = amount ?: 0.0,
                         description = description,
-                        category = category.ifBlank { typeText },
+                        category = typeText,
                         date = selectedDateMillis
                     )
                     dialog.dismiss()
@@ -234,7 +237,6 @@ class ChildDetailFragment : Fragment() {
         val typeInput = dialogView.findViewById<AutoCompleteTextView>(R.id.transactionTypeInput)
         val amountInput = dialogView.findViewById<TextInputEditText>(R.id.transactionAmountInput)
         val descriptionInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDescriptionInput)
-        val categoryInput = dialogView.findViewById<TextInputEditText>(R.id.transactionCategoryInput)
         val dateInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDateInput)
 
         // Setup dropdown for transaction type
@@ -251,7 +253,6 @@ class ChildDetailFragment : Fragment() {
         typeInput.setText(typeText, false)
         amountInput.setText(transaction.amount.toString())
         descriptionInput.setText(transaction.description)
-        categoryInput.setText(transaction.category)
 
         // Set child name in label
         val childName = viewModel.childrenWithBalances.value.find { it.child.id == transaction.childId }?.child?.name
@@ -294,14 +295,13 @@ class ChildDetailFragment : Fragment() {
 
                 val newAmount = amountInput.text.toString().toDoubleOrNull() ?: 0.0
                 val newDescription = descriptionInput.text.toString()
-                val newCategory = categoryInput.text.toString()
 
                 if (newAmount > 0 && newDescription.isNotBlank()) {
                     val updatedTransaction = transaction.copy(
                         type = newType,
                         amount = newAmount,
                         description = newDescription,
-                        category = newCategory.ifBlank { newTypeText },
+                        category = newTypeText,
                         date = selectedDateMillis
                     )
                     viewModel.updateTransaction(updatedTransaction)
@@ -349,6 +349,93 @@ class ChildDetailFragment : Fragment() {
             }
             .setNegativeButton("Cancel", null)
             .show()
+    }
+
+    private fun showChildOptionsMenu() {
+        val currentChildId = childId ?: return
+
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Child Options")
+            .setItems(arrayOf("Adjust Allowance")) { _, which ->
+                when (which) {
+                    0 -> showAdjustAllowanceDialog()
+                }
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
+    }
+
+    private fun showAdjustAllowanceDialog() {
+        val currentChildId = childId ?: return
+        val child = viewModel.childrenWithBalances.value.find { it.child.id == currentChildId }?.child ?: return
+
+        val dialogView = layoutInflater.inflate(R.layout.dialog_adjust_allowance, null)
+
+        val amountInput = dialogView.findViewById<TextInputEditText>(R.id.allowanceAmountInput)
+        val frequencyInput = dialogView.findViewById<AutoCompleteTextView>(R.id.allowanceFrequencyInput)
+
+        // Setup dropdown for frequency
+        val frequencies = mapOf(
+            "Weekly" to 7,
+            "Bi-weekly" to 14,
+            "Monthly" to 30
+        )
+        val frequencyAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, frequencies.keys.toList())
+        frequencyInput.setAdapter(frequencyAdapter)
+
+        // Pre-fill with current values
+        amountInput.setText(child.allowanceAmount.toString())
+        val currentFrequency = when (child.allowanceIntervalDays) {
+            7 -> "Weekly"
+            14 -> "Bi-weekly"
+            30 -> "Monthly"
+            else -> "Weekly"
+        }
+        frequencyInput.setText(currentFrequency, false)
+
+        val amountLayout = amountInput.parent.parent as com.google.android.material.textfield.TextInputLayout
+
+        val dialog = MaterialAlertDialogBuilder(requireContext())
+            .setTitle("Adjust Allowance")
+            .setView(dialogView)
+            .setPositiveButton("Save", null)
+            .setNegativeButton("Cancel", null)
+            .create()
+
+        dialog.setOnShowListener {
+            val saveButton = dialog.getButton(AlertDialog.BUTTON_POSITIVE)
+            saveButton.setOnClickListener {
+                // Clear previous errors
+                amountLayout.error = null
+
+                val amountText = amountInput.text.toString().trim()
+                val selectedFrequency = frequencyInput.text.toString()
+
+                var hasError = false
+
+                // Validate amount
+                val amount = amountText.toDoubleOrNull()
+                if (amountText.isBlank()) {
+                    amountLayout.error = "Amount is required"
+                    hasError = true
+                } else if (amount == null || amount < 0) {
+                    amountLayout.error = "Please enter a valid amount"
+                    hasError = true
+                }
+
+                if (!hasError) {
+                    val intervalDays = frequencies[selectedFrequency] ?: 7
+                    val updatedChild = child.copy(
+                        allowanceAmount = amount ?: 0.0,
+                        allowanceIntervalDays = intervalDays
+                    )
+                    viewModel.updateChild(updatedChild)
+                    dialog.dismiss()
+                }
+            }
+        }
+
+        dialog.show()
     }
 
     override fun onDestroyView() {
