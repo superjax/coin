@@ -97,10 +97,10 @@ class GoogleSheetsService(private val context: Context) {
         // Transactions headers
         updates.add(
             ValueRange()
-                .setRange("$SHEET_TRANSACTIONS!A1:G1")
+                .setRange("$SHEET_TRANSACTIONS!A1:H1")
                 .setValues(
                     listOf(
-                        listOf("ID", "ChildID", "Type", "Amount", "Description", "Date", "Category")
+                        listOf("ID", "ChildID", "Type", "Amount", "Description", "Date", "Category", "TithingExempt")
                     )
                 )
         )
@@ -225,7 +225,7 @@ class GoogleSheetsService(private val context: Context) {
 
     suspend fun getTransactions(): List<Transaction> = withContext(Dispatchers.IO) {
         try {
-            val range = "$SHEET_TRANSACTIONS!A2:G"
+            val range = "$SHEET_TRANSACTIONS!A2:H"
             val response = sheetsService?.spreadsheets()?.values()?.get(spreadsheetId, range)?.execute()
             val values = response?.getValues() ?: return@withContext emptyList()
 
@@ -238,7 +238,8 @@ class GoogleSheetsService(private val context: Context) {
                         amount = row.getOrNull(3)?.toString()?.toDoubleOrNull() ?: 0.0,
                         description = row.getOrNull(4)?.toString() ?: "",
                         date = row.getOrNull(5)?.toString()?.toLongOrNull() ?: System.currentTimeMillis(),
-                        category = row.getOrNull(6)?.toString() ?: ""
+                        category = row.getOrNull(6)?.toString() ?: "",
+                        tithingExempt = row.getOrNull(7)?.toString()?.equals("true", ignoreCase = true) ?: false
                     )
                 } catch (e: Exception) {
                     null
@@ -260,14 +261,15 @@ class GoogleSheetsService(private val context: Context) {
                     transaction.amount,
                     transaction.description,
                     transaction.date,
-                    transaction.category
+                    transaction.category,
+                    transaction.tithingExempt
                 )
             )
 
             val body = ValueRange().setValues(values)
             sheetsService?.spreadsheets()?.values()?.append(
                 spreadsheetId,
-                "$SHEET_TRANSACTIONS!A:G",
+                "$SHEET_TRANSACTIONS!A:H",
                 body
             )
                 ?.setValueInputOption("RAW")
@@ -284,7 +286,7 @@ class GoogleSheetsService(private val context: Context) {
             if (index == -1) return@withContext
 
             val rowNumber = index + 2 // +2 because of header and 0-indexing
-            val range = "$SHEET_TRANSACTIONS!A$rowNumber:G$rowNumber"
+            val range = "$SHEET_TRANSACTIONS!A$rowNumber:H$rowNumber"
 
             val values = listOf(
                 listOf(
@@ -294,7 +296,8 @@ class GoogleSheetsService(private val context: Context) {
                     transaction.amount,
                     transaction.description,
                     transaction.date,
-                    transaction.category
+                    transaction.category,
+                    transaction.tithingExempt
                 )
             )
 
@@ -349,13 +352,14 @@ class GoogleSheetsService(private val context: Context) {
 
     suspend fun getAppConfig(): AppConfig = withContext(Dispatchers.IO) {
         try {
-            val range = "$SHEET_CONFIG!A2:B2"
+            val range = "$SHEET_CONFIG!A2:C2"
             val response = sheetsService?.spreadsheets()?.values()?.get(spreadsheetId, range)?.execute()
             val values = response?.getValues() ?: return@withContext AppConfig()
 
             val donationPercentage = values.getOrNull(0)?.getOrNull(1)?.toString()?.toDoubleOrNull() ?: 10.0
+            val allowanceDayOfWeek = values.getOrNull(0)?.getOrNull(2)?.toString()?.toIntOrNull()
 
-            AppConfig(donationPercentage)
+            AppConfig(donationPercentage, allowanceDayOfWeek)
         } catch (e: Exception) {
             e.printStackTrace()
             AppConfig()
@@ -364,8 +368,8 @@ class GoogleSheetsService(private val context: Context) {
 
     suspend fun updateAppConfig(config: AppConfig) = withContext(Dispatchers.IO) {
         try {
-            val range = "$SHEET_CONFIG!A2:B2"
-            val values = listOf(listOf("DonationPercentage", config.donationPercentage))
+            val range = "$SHEET_CONFIG!A2:C2"
+            val values = listOf(listOf("DonationPercentage", config.donationPercentage, config.allowanceDayOfWeek ?: ""))
             val body = ValueRange().setValues(values)
 
             sheetsService?.spreadsheets()?.values()?.update(

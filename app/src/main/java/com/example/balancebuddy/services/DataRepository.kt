@@ -51,7 +51,7 @@ class DataRepository(context: Context) {
     }
 
     fun getPendingAllowances(): List<PendingAllowance> {
-        return allowanceService.calculatePendingAllowances(_children.value)
+        return allowanceService.calculatePendingAllowances(_children.value, _appConfig.value)
     }
 
     suspend fun addChild(child: Child) {
@@ -97,9 +97,9 @@ class DataRepository(context: Context) {
         )
         addTransaction(transaction)
 
-        // Update child's last allowance date
+        // Update child's last allowance date to the due date that was just covered
         val child = _children.value.find { it.id == pending.childId } ?: return
-        val updatedChild = child.copy(lastAllowanceDate = System.currentTimeMillis())
+        val updatedChild = child.copy(lastAllowanceDate = pending.dueDate)
         updateChild(updatedChild)
     }
 
@@ -108,15 +108,12 @@ class DataRepository(context: Context) {
     }
 
     fun getUnpaidAllowances(): List<UnpaidAllowance> {
-        return allowanceService.calculateUnpaidAllowances(_children.value)
+        return allowanceService.calculateUnpaidAllowances(_children.value, _appConfig.value)
     }
 
     suspend fun processUnpaidAllowances(unpaidAllowances: List<UnpaidAllowance>) {
         // Create transactions for each checked allowance
         val checkedAllowances = unpaidAllowances.filter { it.isChecked }
-
-        // Group by childId to update each child's lastProcessedDate
-        val childrenToUpdate = mutableSetOf<String>()
 
         for (allowance in checkedAllowances) {
             val transaction = Transaction(
@@ -129,11 +126,13 @@ class DataRepository(context: Context) {
                 category = "Allowance"
             )
             sheetsService.addTransaction(transaction)
-            childrenToUpdate.add(allowance.childId)
         }
 
-        // Update lastProcessedDate for each affected child
+        // Update lastProcessedDate for ALL children that had unpaid allowances
+        // This ensures that even if nothing was checked, we don't show the same dialog again
         val currentTime = System.currentTimeMillis()
+        val childrenToUpdate = unpaidAllowances.map { it.childId }.toSet()
+
         for (childId in childrenToUpdate) {
             val child = _children.value.find { it.id == childId }
             if (child != null) {

@@ -92,12 +92,34 @@ class MainActivity : AppCompatActivity() {
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         return when (item.itemId) {
+            R.id.action_allowance_day -> {
+                showAllowanceDayDialog()
+                true
+            }
             R.id.action_view_spreadsheet -> {
                 viewModel.openSpreadsheet(this)
                 true
             }
             else -> super.onOptionsItemSelected(item)
         }
+    }
+
+    private fun showAllowanceDayDialog() {
+        val days = resources.getStringArray(R.array.allowance_days)
+        val currentSelection = when (viewModel.appConfig.value.allowanceDayOfWeek) {
+            null -> 0
+            else -> viewModel.appConfig.value.allowanceDayOfWeek ?: 0
+        }
+
+        androidx.appcompat.app.AlertDialog.Builder(this)
+            .setTitle("Allowance Day")
+            .setSingleChoiceItems(days, currentSelection) { dialog, which ->
+                val dayOfWeek = if (which == 0) null else which
+                viewModel.updateAllowanceDayOfWeek(dayOfWeek)
+                dialog.dismiss()
+            }
+            .setNegativeButton("Cancel", null)
+            .show()
     }
 
     override fun onSupportNavigateUp(): Boolean {

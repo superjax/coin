@@ -6,6 +6,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.AutoCompleteTextView
+import android.widget.CheckBox
 import androidx.appcompat.app.AlertDialog
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
@@ -122,12 +123,20 @@ class ChildDetailFragment : Fragment() {
         val amountInput = dialogView.findViewById<TextInputEditText>(R.id.transactionAmountInput)
         val descriptionInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDescriptionInput)
         val dateInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDateInput)
+        val tithingExemptCheckbox = dialogView.findViewById<CheckBox>(R.id.tithingExemptCheckbox)
 
         // Setup dropdown for transaction type
         val types = arrayOf("Income", "Expense", "Donation")
         val typeAdapter = ArrayAdapter(requireContext(), android.R.layout.simple_dropdown_item_1line, types)
         typeInput.setAdapter(typeAdapter)
         typeInput.setText("Income", false)
+        tithingExemptCheckbox.visibility = View.VISIBLE
+
+        typeInput.setOnItemClickListener { _, _, _, _ ->
+            tithingExemptCheckbox.visibility =
+                if (typeInput.text.toString() == "Income") View.VISIBLE else View.GONE
+            if (tithingExemptCheckbox.visibility == View.GONE) tithingExemptCheckbox.isChecked = false
+        }
 
         // Set child name in label
         val childName = viewModel.childrenWithBalances.value.find { it.child.id == currentChildId }?.child?.name
@@ -208,7 +217,8 @@ class ChildDetailFragment : Fragment() {
                         amount = amount ?: 0.0,
                         description = description,
                         category = typeText,
-                        date = selectedDateMillis
+                        date = selectedDateMillis,
+                        tithingExempt = tithingExemptCheckbox.isChecked
                     )
                     dialog.dismiss()
                 }
@@ -238,6 +248,7 @@ class ChildDetailFragment : Fragment() {
         val amountInput = dialogView.findViewById<TextInputEditText>(R.id.transactionAmountInput)
         val descriptionInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDescriptionInput)
         val dateInput = dialogView.findViewById<TextInputEditText>(R.id.transactionDateInput)
+        val tithingExemptCheckbox = dialogView.findViewById<CheckBox>(R.id.tithingExemptCheckbox)
 
         // Setup dropdown for transaction type
         val types = arrayOf("Income", "Expense", "Donation")
@@ -253,6 +264,16 @@ class ChildDetailFragment : Fragment() {
         typeInput.setText(typeText, false)
         amountInput.setText(transaction.amount.toString())
         descriptionInput.setText(transaction.description)
+
+        tithingExemptCheckbox.visibility =
+            if (transaction.type == TransactionType.INCOME) View.VISIBLE else View.GONE
+        tithingExemptCheckbox.isChecked = transaction.tithingExempt
+
+        typeInput.setOnItemClickListener { _, _, _, _ ->
+            tithingExemptCheckbox.visibility =
+                if (typeInput.text.toString() == "Income") View.VISIBLE else View.GONE
+            if (tithingExemptCheckbox.visibility == View.GONE) tithingExemptCheckbox.isChecked = false
+        }
 
         // Set child name in label
         val childName = viewModel.childrenWithBalances.value.find { it.child.id == transaction.childId }?.child?.name
@@ -302,7 +323,8 @@ class ChildDetailFragment : Fragment() {
                         amount = newAmount,
                         description = newDescription,
                         category = newTypeText,
-                        date = selectedDateMillis
+                        date = selectedDateMillis,
+                        tithingExempt = tithingExemptCheckbox.isChecked
                     )
                     viewModel.updateTransaction(updatedTransaction)
                 }

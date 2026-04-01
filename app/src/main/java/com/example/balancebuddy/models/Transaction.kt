@@ -13,5 +13,6 @@ data class Transaction(
     val amount: Double,
     val description: String,
     val date: Long = System.currentTimeMillis(),
-    val category: String = "" // e.g., "Allowance", "Job", "Gift", "Purchase", "Charity"
+    val category: String = "", // e.g., "Allowance", "Job", "Gift", "Purchase", "Charity"
+    val tithingExempt: Boolean = false
 )

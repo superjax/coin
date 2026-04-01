@@ -3,6 +3,11 @@
     xmlns:tools="http://schemas.android.com/tools"
     tools:context="com.example.balancebuddy.MainActivity">
     <item
+        android:id="@+id/action_allowance_day"
+        android:orderInCategory="1"
+        android:title="Allowance Day"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/action_view_spreadsheet"
         android:orderInCategory="99"
         android:title="View Spreadsheet"

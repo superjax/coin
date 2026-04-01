@@ -67,7 +67,7 @@ class MainViewModel(private val repository: DataRepository) : ViewModel() {
         }
     }
 
-    fun addTransaction(childId: String, type: TransactionType, amount: Double, description: String, category: String, date: Long = System.currentTimeMillis()) {
+    fun addTransaction(childId: String, type: TransactionType, amount: Double, description: String, category: String, date: Long = System.currentTimeMillis(), tithingExempt: Boolean = false) {
         viewModelScope.launch {
             val transaction = Transaction(
                 id = java.util.UUID.randomUUID().toString(),
@@ -76,7 +76,8 @@ class MainViewModel(private val repository: DataRepository) : ViewModel() {
                 amount = amount,
                 description = description,
                 date = date,
-                category = category
+                category = category,
+                tithingExempt = tithingExempt
             )
             repository.addTransaction(transaction)
             updateDerivedData()
@@ -107,6 +108,13 @@ class MainViewModel(private val repository: DataRepository) : ViewModel() {
     fun updateDonationPercentage(percentage: Double) {
         viewModelScope.launch {
             repository.updateAppConfig(appConfig.value.copy(donationPercentage = percentage))
+        }
+    }
+
+    fun updateAllowanceDayOfWeek(dayOfWeek: Int?) {
+        viewModelScope.launch {
+            repository.updateAppConfig(appConfig.value.copy(allowanceDayOfWeek = dayOfWeek))
+            updateDerivedData()
         }
     }
 

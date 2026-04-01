@@ -32,12 +32,14 @@ data class Child(
             transactions.filter {
                 it.childId == id &&
                 it.type == TransactionType.INCOME &&
-                it.date > lastDonation.date
+                it.date > lastDonation.date &&
+                !it.tithingExempt
             }
         } else {
             transactions.filter {
                 it.childId == id &&
-                it.type == TransactionType.INCOME
+                it.type == TransactionType.INCOME &&
+                !it.tithingExempt
             }
         }
 
